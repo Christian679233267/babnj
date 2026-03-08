@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Babungo Njangi Group</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.0/dist/umd/supabase.min.js"></script>
+    <style>
+        .hidden-section { display: none !important; }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .toghu-pattern { background-image: repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(245, 158, 11, 0.05) 35px, rgba(245, 158, 11, 0.05) 70px), repeating-linear-gradient(-45deg, transparent, transparent 35px, rgba(220, 38, 38, 0.03) 35px, rgba(220, 38, 38, 0.03) 70px); }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Portal Selector -->
+    <div id="portalSelector" class="fixed inset-0 bg-gradient-to-br from-gray-900 via-gray-800 to-red-900 flex items-center justify-center z-50 toghu-pattern">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl mx-4 border-t-4 border-amber-600">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-900">Babungo Njangi Group</h1>
+                <p class="text-sm text-amber-700 mt-2" id="connStatus">Connecting...</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <button onclick="showStaffLogin()" class="bg-gradient-to-br from-gray-100 to-amber-50 rounded-xl p-6 border-2 border-amber-300 hover:border-amber-500 transition">
+                    <i class="fas fa-user-shield text-amber-700 text-3xl mb-4"></i>
+                    <h3 class="text-xl font-bold">Staff Portal</h3>
+                </button>
+                <button onclick="showMemberLogin()" class="bg-gradient-to-br from-gray-100 to-red-50 rounded-xl p-6 border-2 border-red-300 hover:border-red-500 transition">
+                    <i class="fas fa-user text-red-700 text-3xl mb-4"></i>
+                    <h3 class="text-xl font-bold">Member Portal</h3>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Forms -->
+    <div id="staffLogin" class="fixed inset-0 bg-gradient-to-br from-gray-900 to-amber-900 flex items-center justify-center z-50 hidden-section">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md border-t-4 border-amber-600">
+            <button onclick="backToSelector()" class="absolute top-4 left-4 text-gray-500"><i class="fas fa-arrow-left"></i></button>
+            <h2 class="text-2xl font-bold text-center mb-6">Staff Login</h2>
+            <form onsubmit="handleLogin(event, 'staff')">
+                <input type="email" id="staffEmail" value="admin@babungo.org" class="w-full px-4 py-2 border rounded-lg mb-3" required>
+                <input type="password" id="staffPassword" value="admin123" class="w-full px-4 py-2 border rounded-lg mb-3" required>
+                <div id="loginError" class="text-red-600 text-sm mb-3 hidden"></div>
+                <button type="submit" class="w-full bg-amber-700 text-white py-2 rounded-lg">Sign In</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="hidden-section">
+        <header class="bg-gray-900 text-white p-4 fixed w-full z-40">
+            <div class="flex justify-between items-center">
+                <h1 class="font-bold">Babungo Njangi</h1>
+                <button onclick="logout()" class="border border-amber-500 px-3 py-1 rounded">Logout</button>
+            </div>
+        </header>
+        <div class="pt-20 p-6">
+            <h2 class="text-2xl font-bold mb-4">Welcome, <span id="userName"></span>!</h2>
+            <div class="bg-white p-6 rounded-xl shadow">
+                <p>Role: <span id="userRole" class="font-bold text-amber-700"></span></p>
+                <p class="text-green-600 mt-2"><i class="fas fa-check-circle"></i> Connected to Supabase</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://wnyteyaznovzrxcescay.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndueXRleWF6bm92enJ4Y2VzY2F5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI5OTcwODYsImV4cCI6MjA4ODU3MzA4Nn0.bK1VNwUZpGrfa7D6AjoUzeqCqRUnIbVd1TDGAYPmMqc';
+        
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        let currentUser = null;
+
+        // Check connection
+        supabase.from('users').select('count').then(() => {
+            document.getElementById('connStatus').textContent = 'Connected to Supabase';
+            document.getElementById('connStatus').className = 'text-sm text-green-700 mt-2';
+        }).catch(err => {
+            document.getElementById('connStatus').textContent = 'Connection failed: ' + err.message;
+            document.getElementById('connStatus').className = 'text-sm text-red-700 mt-2';
+        });
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('staffEmail').value;
+            const password = document.getElementById('staffPassword').value;
+            const errorDiv = document.getElementById('loginError');
+            
+            try {
+                // Sign in
+                const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+                    email, password
+                });
+                
+                if (authError) throw authError;
+                
+                const userId = authData.user.id;
+                console.log('Auth success, user ID:', userId);
+                
+                // Try to get user data
+                let { data: userData, error: userError } = await supabase
+                    .from('users')
+                    .select('*')
+                    .eq('id', userId)
+                    .maybeSingle(); // Use maybeSingle instead of single
+                
+                // If no user data, create it
+                if (!userData) {
+                    console.log('Creating user record...');
+                    const { data: newUser, error: createError } = await supabase
+                        .from('users')
+                        .insert({
+                            id: userId,
+                            email: email,
+                            name: email.split('@')[0],
+                            role: 'admin',
+                            status: 'active'
+                        })
+                        .select()
+                        .single();
+                    
+                    if (createError) throw createError;
+                    userData = newUser;
+                }
+                
+                currentUser = userData;
+                console.log('User loaded:', currentUser);
+                
+                // Show dashboard
+                document.getElementById('portalSelector').classList.add('hidden-section');
+                document.getElementById('staffLogin').classList.add('hidden-section');
+                document.getElementById('dashboard').classList.remove('hidden-section');
+                
+                document.getElementById('userName').textContent = currentUser.name;
+                document.getElementById('userRole').textContent = currentUser.role;
+                
+            } catch (err) {
+                console.error('Login error:', err);
+                errorDiv.textContent = err.message;
+                errorDiv.classList.remove('hidden');
+            }
+        }
+
+        function logout() {
+            supabase.auth.signOut();
+            location.reload();
+        }
+
+        function showStaffLogin() {
+            document.getElementById('portalSelector').classList.add('hidden-section');
+            document.getElementById('staffLogin').classList.remove('hidden-section');
+        }
+
+        function backToSelector() {
+            document.getElementById('staffLogin').classList.add('hidden-section');
+            document.getElementById('portalSelector').classList.remove('hidden-section');
+        }
+    </script>
+</body>
+</html>
